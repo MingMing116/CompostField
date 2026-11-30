@@ -1,14 +1,14 @@
 <!doctype html>
 <html lang="ko">
 <head>
- <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
  <meta name="theme-color" content="#fbfaf7"><meta name="color-scheme" content="light">
  <meta name="description" content="구매할 퇴비 두 가지의 인산량과 구입비를 비교하고 시설재배지 토양검정표를 읽어보세요.">
  <title>퇴비 비교실</title>
  <link rel="icon" href="./assets/compost-mark.svg" type="image/svg+xml">
  <link rel="apple-touch-icon" href="./assets/compost-touch.png">
  <link rel="stylesheet" href="./assets/fonts/field-font.css">
- <link rel="stylesheet" href="./style.css"><script defer src="./farm.js"></script><script defer src="./purchase-intents.js"></script><script defer src="./knowledge-intents.js"></script><script defer src="./dialog.js"></script><script defer src="./lib/sha256.umd.min.js"></script><script defer src="./lib/archive.js"></script><script defer src="./lib/model-store.js"></script><script defer src="./llm/inventory.js"></script><script defer src="./llm/adapter.js"></script><script defer src="./phone.js"></script><script defer src="./chat.js"></script>
+ <link rel="stylesheet" href="./style.css"><script defer src="./farm.js"></script><script defer src="./purchase-intents.js"></script><script defer src="./knowledge-intents.js"></script><script defer src="./dialog.js"></script><script defer src="./lib/sha256.umd.min.js"></script><script defer src="./lib/archive.js"></script><script defer src="./lib/model-store.js"></script><script defer src="./llm/inventory.js"></script><script defer src="./runtime-cache.js"></script><script defer src="./llm/adapter.js"></script><script defer src="./phone.js"></script><script defer src="./chat.js"></script>
 <meta name="compost-phone-standalone" content="1">
 </head>
 <body>
@@ -45,7 +45,7 @@
     <h1 id="homeHead" tabindex="-1">우리 하우스엔<br>어떤 퇴비가 좋을까요?</h1>
     <p class="hero-lead">포대 수와 성분을 넣고, 밭에 들어갈<br class="narrow-break"> 인산량과 비용을 비교해 보세요.</p>
     <button type="button" class="demo-launch" data-demo><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>예시로 먼저 체험하기</button>
-    <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+    <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">질문 모델 받기 · 선택(347 MB)</button>
    </div>
    <div class="hero-art"><img src="./assets/isak-farming.png" alt="새싹이가 이랑에 알갱이를 뿌리고 이삭이가 갈퀴로 흙을 고르는 모습" width="830" height="587"></div>
   </div>
@@ -135,7 +135,7 @@
   <a href="./assets/quick-guide.pdf">사용방법 PDF</a>
   <button type="button" id="openCredits" aria-haspopup="dialog" aria-controls="credits">출처</button>
   <a class="standalone-download" href="../get/">프로그램 다운로드</a>
-  <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+  <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">질문 모델 받기 · 선택(347 MB)</button>
  </nav>
 </div></footer>
 <dialog id="compostChat" class="chat-sheet noprint" aria-labelledby="chatTitle">
@@ -161,7 +161,7 @@
    </div>
    <details id="phonePick" class="phone-options">
     <summary>이미 받은 ZIP으로 모델 넣기</summary>
-    <p>다운로드 폴더에서 실행본 ZIP을 그대로 선택하세요. EXE나 GGUF 파일도 사용할 수 있습니다.</p>
+    <p>GitHub에서 받은 Windows ZIP을 압축된 상태로 선택하세요. 모델이 들어 있는 이전 단일 EXE나 같은 모델의 GGUF 파일도 사용할 수 있습니다.</p>
     <label for="phoneFile">실행본 파일 선택</label>
     <input id="phoneFile" type="file" accept=".zip,.exe,.gguf,application/zip,application/octet-stream,application/vnd.microsoft.portable-executable">
     <div id="phoneFolderLabel" hidden><label for="phoneFolder">이전 버전 모델 폴더</label><input id="phoneFolder" type="file" webkitdirectory multiple></div>
@@ -198,7 +198,7 @@
   <details class="chat-setup" id="chatSetup"><summary>내장 모델로 더 묻기</summary>
    <p>기본 질문은 바로 쓸 수 있습니다. Windows에서는 ZIP을 풀고 <strong>퇴비비교실.exe</strong>를 여세요. 휴대폰에서 내장 모델을 쓰려면 모바일 화면에서 ‘이 휴대폰에 모델 받기’를 누르거나 같은 Wi-Fi의 PC에서 ‘휴대폰 연결’을 여세요.</p>
    <a class="standalone-download" href="../get/">프로그램 다운로드</a>
-   <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+   <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">질문 모델 받기 · 선택(347 MB)</button>
   </details>
  </div>
  <div class="chat-dock">

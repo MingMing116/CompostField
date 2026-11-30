@@ -28,9 +28,13 @@
   function checkAbort(signal) {
     if (signal && signal.aborted) throw new DOMException('가져오기를 취소했습니다.', 'AbortError');
   }
+  function readBlob(file, start, end) {
+    return file.readBlob ? file.readBlob(start, end) : file.slice(start, end);
+  }
   async function get(file, start, count) {
     if (!Number.isSafeInteger(start) || count < 0 || start < 0 || start + count > file.size) invalid();
-    const bytes = new Uint8Array(await file.slice(start, start + count).arrayBuffer());
+    const range = await readBlob(file, start, start + count);
+    const bytes = new Uint8Array(await range.arrayBuffer());
     if (bytes.length !== count) invalid();
     return bytes;
   }
@@ -108,7 +112,7 @@
     const start = entry.offset + 30 + nameLen + extraLen;
     if (nameLen !== new TextEncoder().encode(entry.name).length || start + entry.packed > entry.limit ||
         decoder.decode(await get(file, entry.offset + 30, nameLen)) !== entry.name) invalid();
-    return file.slice(start, start + entry.packed);
+    return readBlob(file, start, start + entry.packed);
   }
   async function member(file, entry, signal) {
     const blob = await memberBlob(file, entry);
@@ -174,6 +178,46 @@
       return unwrap(await get(selected, 0, expected), part.size);
     };
   }
+  function splitRuntime(file, entries, signal) {
+    // The GUI distribution stores the original runtime in 32 MiB volumes under data/.
+    const first = entries.find(entry => /^(?:[^/]+\/)?data\/part\.000$/.test(entry.name));
+    if (!first) return null;
+    const prefix = first.name.slice(0, -3);
+    const root = prefix.slice(0, -'data/part.'.length);
+    if (!entries.some(entry => entry.name === root + executableName)) invalid();
+    const volumes = entries.filter(entry => entry.name.startsWith(prefix));
+    volumes.sort((a, b) => a.name < b.name ? -1 : 1);
+    const volumeSize = 32 * 1024 * 1024;
+    let size = 0;
+    for (const [i, entry] of volumes.entries()) {
+      if (entry.name !== prefix + String(i).padStart(3, '0') ||
+          !entry.plain || entry.plain > volumeSize || (i < volumes.length - 1 && entry.plain !== volumeSize) ||
+          (entry.flags & ~0x0806) || ![0, 8].includes(entry.method) ||
+          !entry.packed || entry.packed > entry.plain + 65536 ||
+          (entry.method === 0 && (entry.packed !== entry.plain || (entry.flags & 6)))) invalid();
+      size += entry.plain;
+      if (size > MAX_ARCHIVE) invalid();
+    }
+    let cachedIndex = -1, cached = null;
+    return {size, async readBlob(start, end) {
+      if (start < 0 || end > size || end < start || end - start > volumeSize) invalid();
+      const slices = [];
+      while (start < end) {
+        checkAbort(signal);
+        const index = Math.floor(start / volumeSize);
+        if (index !== cachedIndex) {
+          cached = null;
+          cached = new Blob([await member(file, volumes[index], signal)]);
+          cachedIndex = index;
+        }
+        const offset = start % volumeSize;
+        const count = Math.min(end - start, cached.size - offset);
+        slices.push(cached.slice(offset, offset + count));
+        start += count;
+      }
+      return new Blob(slices);
+    }};
+  }
   async function extractPayload(exe, signal, expectedCrc) {
     // The launcher is inspected as a Blob. Its PE instructions are never loaded.
     if (exe.size < 64 + footerSize || exe.size > MAX_ARCHIVE) invalid();
@@ -206,7 +250,8 @@
     checkAbort(signal);
     if (sha.digest('hex') !== hex(bytes.subarray(8, 40)) ||
         (expectedCrc !== undefined && crcFinish(crc) !== expectedCrc)) invalid();
-    return exe.slice(payloadAt, footerAt);
+    if (!exe.readBlob) return exe.slice(payloadAt, footerAt);
+    return {size:payloadSize, readBlob:(start, end) => exe.readBlob(payloadAt + start, payloadAt + end)};
   }
   function readArchiveParts(file, directoryEntries, parts, signal) {
     const entries = modelEntries(directoryEntries, parts);
@@ -218,14 +263,17 @@
     let payload;
     if (signature === 0x04034b50) {
       const entries = await directory(file);
-      if (entries.length !== 1 || entries[0].name !== executableName) {
+      const runtime = splitRuntime(file, entries, signal);
+      if (runtime) {
+        payload = await extractPayload(runtime, signal);
+      } else if (entries.length === 1 && entries[0].name === executableName) {
+        const exe = entries[0];
+        // The standalone release stores its single executable without outer compression.
+        if (exe.method !== 0 || exe.flags !== 0x0800 || exe.packed !== exe.plain) invalid();
+        payload = await extractPayload(await memberBlob(file, exe), signal, exe.crc);
+      } else {
         return readArchiveParts(file, entries, parts, signal);
       }
-      const exe = entries[0];
-      // The release deliberately stores its single executable without outer
-      // compression, so arbitrary ZIP members never inflate into device memory.
-      if (exe.method !== 0 || exe.flags !== 0x0800 || exe.packed !== exe.plain) invalid();
-      payload = await extractPayload(await memberBlob(file, exe), signal, exe.crc);
     } else if ((signature & 0xffff) === 0x5a4d) {
       payload = await extractPayload(file, signal);
     } else {

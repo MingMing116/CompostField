@@ -78,7 +78,7 @@
     } else if (fileOnly) {
       get('phoneCopy').textContent = '이 배포본에서는 가지고 있는 파일로 모델을 준비합니다. 아래에서 퇴비 비교실 실행본 ZIP을 선택하세요.';
     } else {
-      get('phoneCopy').textContent = '처음 한 번 약 347 MB를 이 브라우저에 저장합니다. Wi-Fi 연결을 권합니다.';
+      get('phoneCopy').textContent = '계산과 기본 질문은 바로 쓸 수 있습니다. 자유 질문용 모델은 처음 한 번 약 347 MB를 받습니다. Wi-Fi에서 받으면 중간에 멈춰도 저장된 조각부터 이어받을 수 있습니다.';
     }
     get('phoneDownloadText').textContent = active?.kind === 'download' ? '모델 받는 중…'
       : someSaved ? '이 휴대폰에 모델 이어받기' : retry ? '모델 다시 받기' : '이 휴대폰에 모델 받기';
@@ -155,12 +155,23 @@
     info.textContent = kind === 'download' ? '저장한 조각을 확인합니다.' : '선택한 파일을 확인합니다.';
     render();
     let completed = false;
-    const options = {signal:controller.signal, onProgress(percent, phase) {
+    const options = {signal:controller.signal, onProgress(percent, phase, transfer) {
       if (active?.controller !== controller) return;
       progress.value = percent;
-      info.textContent = phase + ' · ' + Math.round(percent) + '%';
+      const detail = [phase, Math.round(percent) + '%'];
+      if (transfer) {
+        detail.push(Math.floor(transfer.bytes / 1e6) + ' / ' + Math.round(transfer.total / 1e6) + ' MB');
+        if (transfer.bytesPerSecond > 0 && transfer.bytes < transfer.total) {
+          detail.push((transfer.bytesPerSecond / 1e6).toFixed(2) + ' MB/s');
+          const seconds = Math.ceil((transfer.total - transfer.bytes) / transfer.bytesPerSecond);
+          detail.push('약 ' + (seconds >= 60 ? Math.ceil(seconds / 60) + '분' : seconds + '초') + ' 남음');
+        }
+      }
+      info.textContent = detail.join(' · ');
     }};
     try {
+      info.textContent = '질문 모델 실행 파일을 준비합니다.';
+      await window.CompostRuntimeCache.prepare(controller.signal);
       const result = kind === 'download' ? await store.download(options) : await store.importFile(file, options);
       model = result?.ready ? result : await store.status();
       if (!model.ready) throw new Error('모델을 끝까지 저장하지 못했습니다.');

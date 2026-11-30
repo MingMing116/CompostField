@@ -19,6 +19,8 @@
     return new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = new URL(filename, assetBase).href;
+      const digest = globalThis.CompostRuntimeCache?.assets.get(script.src);
+      if (digest) script.integrity = digest;
       script.onload = () => { script.remove(); resolve(); };
       script.onerror = () => {
         script.remove();
@@ -77,7 +79,9 @@
   }
 
   async function checkSupport() {
-    return (await runtimeModule()).supported;
+    // Probe SIMD support without transferring or compiling the model runtime on the calculator home.
+    const simd = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]);
+    return Boolean(globalThis.Worker?.prototype.terminate && globalThis.WebAssembly?.validate(simd));
   }
 
   function terminateModel(model) {

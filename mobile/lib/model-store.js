@@ -239,6 +239,12 @@
     return Array.from(hash, value => value.toString(16).padStart(2, '0')).join('') === expected;
   }
 
+  function networkFailure(message) {
+    const error = new Error(message);
+    error.transient = true;
+    return error;
+  }
+
   async function fetchPart(index, config, signal, progress) {
     const path = './model-parts/' + String(index).padStart(3, '0') + '.bin';
     const url = new URL(path, document.baseURI);
@@ -251,14 +257,17 @@
       response = await fetch(url, {signal, mode:'same-origin', credentials:'same-origin', redirect:'error', cache:'no-store'});
     } catch {
       checkAbort(signal);
-      throw new Error('모델 서버에 연결하지 못했습니다. 연결을 확인하고 이어받아 주세요.');
+      throw networkFailure('모델 서버에 연결하지 못했습니다. 연결을 확인하고 이어받아 주세요.');
     }
     if (response.status !== 200 || !response.body) {
       await response.body?.cancel().catch(() => {});
       if (response.status === 404) {
         throw new Error('이 주소에는 다운로드할 모델 조각이 없습니다. 실행본 ZIP을 선택하거나 나중에 다시 시도해 주세요.');
       }
-      throw new Error('모델 서버가 응답하지 않았습니다. 잠시 후 이어받아 주세요.');
+      if ([408, 500, 502, 503, 504].includes(response.status) && !response.headers.has('retry-after')) {
+        throw networkFailure('모델 서버가 잠시 응답하지 않았습니다. 잠시 후 이어받아 주세요.');
+      }
+      throw new Error('모델을 받지 못했습니다. 잠시 후 이어받아 주세요.');
     }
     const length = response.headers.get('content-length');
     const encoding = response.headers.get('content-encoding');
@@ -275,7 +284,7 @@
         checkAbort(signal);
         let next;
         try { next = await reader.read(); }
-        catch { checkAbort(signal); throw new Error('연결이 끊겼습니다. 연결 후 이어받아 주세요.'); }
+        catch { checkAbort(signal); throw networkFailure('연결이 끊겼습니다. 연결 후 이어받아 주세요.'); }
         if (next.done) { finished = true; break; }
         if (next.value.length > size - received) throw new Error('모델 조각의 크기가 잘못되었습니다. 다시 받아 주세요.');
         bytes.set(next.value, received);
@@ -291,6 +300,52 @@
     }
     checkAbort(signal);
     return new Blob([bytes], {type:'application/octet-stream'});
+  }
+
+  function retryDelay(signal) {
+    checkAbort(signal);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', stop);
+        resolve();
+      }, 1000);
+      function stop() {
+        clearTimeout(timer);
+        reject(new DOMException('모델 받기를 중단했습니다.', 'AbortError'));
+      }
+      signal.addEventListener('abort', stop, {once:true});
+    });
+  }
+
+  async function receivePart(index, config, signal, progress, onRetry) {
+    for (let attempt = 0; ; attempt++) {
+      checkAbort(signal);
+      const transfer = new AbortController();
+      const stop = () => transfer.abort();
+      signal.addEventListener('abort', stop, {once:true});
+      // Backgrounded phones can suspend timers. Compare the time of last network
+      // activity and cancel only this request when data has actually stopped.
+      let lastActivity = Date.now(), timedOut = false;
+      const watchdog = setInterval(() => {
+        if (Date.now() - lastActivity >= 45000) { timedOut = true; stop(); }
+      }, 5000);
+      try {
+        return await fetchPart(index, config, transfer.signal, bytes => {
+          lastActivity = Date.now();
+          progress(bytes);
+        });
+      } catch (error) {
+        checkAbort(signal);
+        if (timedOut) error = networkFailure('모델 전송이 멈췄습니다. 연결을 확인하고 이어받아 주세요.');
+        if (!error.transient || attempt > 0 || navigator.onLine === false) throw error;
+      } finally {
+        clearInterval(watchdog);
+        signal.removeEventListener('abort', stop);
+      }
+      progress(0);
+      onRetry();
+      await retryDelay(signal);
+    }
   }
 
   async function download(options = {}) {
@@ -319,13 +374,23 @@
       const available = new Map([...tabParts, ...saved]);
       let knownBytes = 0;
       for (const index of available.keys()) knownBytes += partSize(config, index);
-      let lastPercent = -1;
-      const update = (value, phase) => {
-        const percent = Math.min(99, Math.floor(100 * value / config.bytes));
-        if (percent !== lastPercent) { lastPercent = percent; report(percent, phase); }
-      };
-      update(knownBytes, knownBytes ? '저장된 조각부터 이어받는 중' : '모델 받는 중');
-      for (let index = 0; index < config.partHashes.length; index++) {
+      const initialBytes = knownBytes, started = performance.now();
+      const inflight = new Map();
+      let lastUpdate = -Infinity;
+      function update(phase, force = false) {
+        const now = performance.now();
+        if (!force && now - lastUpdate < 450) return;
+        lastUpdate = now;
+        let received = knownBytes;
+        for (const count of inflight.values()) received += count;
+        const elapsed = (now - started) / 1000;
+        // Do not project an ETA from the first few seconds or from old saved data.
+        const rate = elapsed >= 3 ? Math.max(0, received - initialBytes) / elapsed : 0;
+        const percent = Math.min(99, Math.floor(100 * received / config.bytes));
+        report(percent, phase, {bytes:received, total:config.bytes, bytesPerSecond:rate});
+      }
+      update(knownBytes ? '저장한 조각 확인 및 이어받기' : '모델 받는 중');
+      async function verifyOrReceive(index) {
         checkRevision(version); checkAbort(signal);
         let blob = available.get(index);
         let onDisk = saved.has(index);
@@ -348,7 +413,11 @@
           blob = undefined; onDisk = false;
         }
         if (!blob) {
-          blob = await fetchPart(index, config, signal, count => update(knownBytes + count, '모델 받는 중'));
+          blob = await receivePart(index, config, signal, count => {
+            inflight.set(index, count);
+            update('모델 받는 중');
+          }, () => update('일시적인 연결 문제로 다시 시도합니다', true));
+          inflight.delete(index);
           knownBytes += blob.size;
         }
         checkRevision(version); checkAbort(signal);
@@ -362,13 +431,31 @@
           } catch (error) {
             if (!storageFailure(error)) throw error;
             persistent = false;
-            report(Math.min(99, Math.floor(100 * knownBytes / config.bytes)), '기기 저장 공간을 쓸 수 없어 이 탭에서 이어받습니다');
+            update('기기 저장 공간을 쓸 수 없어 이 탭에서 이어받습니다', true);
             for (const [key, existing] of available) tabParts.set(key, existing);
           }
         }
         if (!persistent) tabParts.set(index, blob);
-        update(knownBytes, persistent ? '확인한 모델 조각을 기기에 저장했습니다' : '이 탭에서 사용할 모델을 받는 중');
+        update(persistent ? '모델 조각 확인 및 저장 중' : '이 탭에서 사용할 모델을 받는 중');
       }
+
+      let nextIndex = 0, firstError;
+      const connection = navigator.connection;
+      const workers = connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType) ? 1 : 3;
+      async function worker() {
+        try {
+          while (nextIndex < config.partHashes.length) {
+            await verifyOrReceive(nextIndex++);
+          }
+        } catch (error) {
+          if (!firstError) firstError = error;
+          controller.abort();
+        }
+      }
+      // Drain all siblings before returning. A cancelled request may never write
+      // further parts into this import or steal ownership from the next attempt.
+      await Promise.all(Array.from({length:workers}, worker));
+      if (firstError) throw firstError;
       checkRevision(version); checkAbort(signal);
       if (persistent) {
         try {
