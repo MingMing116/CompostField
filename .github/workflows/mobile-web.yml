@@ -1,0 +1,55 @@
+name: Build the mobile web application
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mobile-web.yml'
+      - 'release/mobile/prepare.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: compostfield-mobile-web-3-8-2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'MingMing116/CompostField' && github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Retrieve the verified mobile release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v3.8.2 --repo "$GITHUB_REPOSITORY" --pattern compost-mobile-web-v3.8.2.zip --dir "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          sha256sum --check - <<< '3440c5c0e22b7fcdf7f603d82ce2ad7422b310f97f9fcaf0d49825e2d2b2c932  compost-mobile-web-v3.8.2.zip'
+      - name: Prepare the static calculator and optional offline model
+        run: python3 release/mobile/prepare.py "$RUNNER_TEMP/compost-mobile-web-v3.8.2.zip" "$RUNNER_TEMP/phone-site"
+      - name: Publish versioned static files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/phone-site"
+          branch=mobile-web-v3.8.2
+          git init -q -b "$branch"
+          git config core.autocrlf false
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          tree=$(git write-tree)
+          gh auth setup-git
+          repo="https://github.com/$GITHUB_REPOSITORY.git"
+          ref="refs/heads/$branch"
+          existing=$(git ls-remote --heads "$repo" "$ref")
+          if [[ -n "$existing" ]]; then
+            head=$(cut -f1 <<< "$existing")
+            current=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+            [[ "$tree" == "$current" ]] || { echo 'The versioned mobile site already has different content'; exit 1; }
+          else
+            git commit -qm 'Publish the v3.8.2 phone calculator and optional local model'
+            git push "$repo" "HEAD:$ref"
+          fi
