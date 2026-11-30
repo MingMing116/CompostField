@@ -1,9 +1,12 @@
 """Publish the three verified v3.8.2 files; never overwrite a public asset."""
 import hashlib
 import json
+import http.client
 import os
+import re
 from pathlib import Path
 import subprocess
+from urllib.parse import urlencode, urlsplit
 
 REPO = "MingMing116/CompostField"
 TAG = "v3.8.2"
@@ -23,14 +26,75 @@ EXPECTED = {
 ROOT = "repos/" + REPO
 
 
-def api(path):
-    return json.loads(subprocess.check_output(["gh", "api", path], text=True))
+def api(path, method="GET", fields=None):
+    args = ["gh", "api", "--method", method, path]
+    if fields is not None:
+        args.extend(["--input", "-"])
+    return json.loads(subprocess.check_output(args, input=json.dumps(fields) if fields is not None else None, text=True))
 
 
-def release_id():
-    result = subprocess.check_output(["gh", "api", "--paginate", ROOT + "/releases?per_page=100",
-                                      "--jq", '.[] | select(.tag_name=="v3.8.2") | .id'], text=True).strip()
-    return int(result) if result else None
+def find_release():
+    pages = json.loads(subprocess.check_output(
+        ["gh", "api", "--paginate", "--slurp", ROOT + "/releases?per_page=100"], text=True))
+    matches = []
+    for page in pages:
+        for release in page:
+            marked = release.get("name") == TITLE and MARK in (release.get("body") or "")
+            tag = release["tag_name"]
+            if tag == TAG:
+                if release["draft"] and not marked:
+                    raise RuntimeError("Existing unrelated draft uses the requested tag")
+                matches.append(release)
+            elif release["draft"] and marked:
+                if not tag or tag.startswith("untagged-"):
+                    matches.append(release)
+                else:
+                    raise RuntimeError("A marked draft uses a different tag")
+    if len(matches) > 1:
+        raise RuntimeError("Multiple matching releases require review")
+    return matches[0] if matches else None
+
+
+def release_target(sha, release):
+    refs = api(ROOT + "/git/matching-refs/tags/" + TAG)
+    for ref in refs:
+        if ref["ref"] != "refs/tags/" + TAG:
+            continue
+        obj = ref["object"]
+        while obj["type"] == "tag":
+            obj = api(ROOT + "/git/tags/" + obj["sha"])["object"]
+        existing = obj["sha"]
+        if obj["type"] != "commit" or existing not in (sha, (release or {}).get("target_commitish")):
+            raise RuntimeError("Release tag refers to a different revision")
+        return existing
+    previous = (release or {}).get("target_commitish") or ""
+    return previous if re.fullmatch(r"[0-9a-f]{40}", previous) else sha
+
+
+def upload_file(release, path):
+    target = urlsplit(release["upload_url"].split("{", 1)[0])
+    expected = f"/repos/{REPO}/releases/{int(release['id'])}/assets"
+    if target.scheme != "https" or target.netloc != "uploads.github.com" or target.path.casefold() != expected.casefold():
+        raise RuntimeError("Unexpected upload URL")
+    conn = http.client.HTTPSConnection("uploads.github.com", timeout=360)
+    headers = {
+        "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+        "Content-Type": "application/zip",
+        "Content-Length": str(path.stat().st_size),
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "CompostField-release",
+    }
+    try:
+        with path.open("rb") as file:
+            conn.request("POST", target.path + "?" + urlencode({"name": path.name}), body=file, headers=headers)
+            response = conn.getresponse()
+            data = response.read()
+            if response.status != 201:
+                raise RuntimeError(f"Upload failed for {path.name}: HTTP {response.status}, {data[:250]!r}")
+            if json.loads(data)["name"] != path.name:
+                raise RuntimeError("Upload response filename mismatch")
+    finally:
+        conn.close()
 
 
 def missing_assets(release):
@@ -65,35 +129,33 @@ def main():
         with path.open("rb") as file:
             if hashlib.file_digest(file,"sha256").hexdigest() != digest or path.stat().st_size != size:
                 raise RuntimeError(f"Local SHA-256/size mismatch: {name}")
-    rid = release_id()
-    if rid is None:
-        refs = api(ROOT + "/git/matching-refs/tags/" + TAG)
-        for ref in refs:
-            if ref["ref"] == "refs/tags/" + TAG and (ref["object"]["sha"] != sha or ref["object"]["type"] != "commit"):
-                raise RuntimeError("Release tag already refers to another revision")
-        subprocess.run(["gh", "release", "create", TAG, "--draft", "--repo", REPO, "--target", sha,
-                        "--title", TITLE, "--notes", NOTES], check=True)
-        rid = release_id()
-    if rid is None:
-        raise RuntimeError("The draft release could not be located")
-    endpoint = ROOT + "/releases/" + str(rid)
-    release = api(endpoint)
-    missing = missing_assets(release)
-    if not release["draft"]:
-        if missing:
-            raise RuntimeError("Existing public release has missing files")
+    release = find_release()
+    if release and not release["draft"]:
+        if release["tag_name"] != TAG or release["prerelease"] or missing_assets(release):
+            raise RuntimeError("Existing public release differs from the expected distribution")
         print(release["html_url"])
         return
-    if release["name"] != TITLE or MARK not in (release["body"] or ""):
-        raise RuntimeError("Existing unrelated draft will be preserved")
-    for name in sorted(missing):
-        subprocess.run(["gh","release","upload",TAG,str(folder/name),"--repo",REPO],check=True)
+    target = release_target(sha, release)
+    if release is None:
+        release = api(ROOT + "/releases", "POST", {
+            "tag_name": TAG, "target_commitish": target, "draft": True, "name": TITLE, "body": NOTES
+        })
+    endpoint = ROOT + "/releases/" + str(int(release["id"]))
+    release = api(endpoint)
+    if not release["draft"] or release["prerelease"] or release["name"] != TITLE or MARK not in (release["body"] or ""):
+        raise RuntimeError("Existing unrelated release will be preserved")
+    for name in sorted(missing_assets(release)):
+        upload_file(release, folder / name)
     if missing_assets(api(endpoint)):
         raise RuntimeError("Incomplete draft after upload")
-    subprocess.run(["gh","api","-X","PATCH",endpoint,"-F","draft=false","--jq",".html_url"],check=True)
+    verified_target = release_target(sha, release)
+    if verified_target != target:
+        raise RuntimeError("Release tag changed during upload")
+    api(endpoint, "PATCH", {"tag_name": TAG, "target_commitish": target, "draft": False})
     published = api(endpoint)
-    if published["draft"] or missing_assets(published):
+    if published["draft"] or published["prerelease"] or published["tag_name"] != TAG or missing_assets(published):
         raise RuntimeError("Could not verify published release")
+    print(published["html_url"])
 
 if __name__ == "__main__":
     main()
