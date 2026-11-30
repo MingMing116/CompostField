@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ko">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+ <meta name="theme-color" content="#fbfaf7"><meta name="color-scheme" content="light">
+ <meta name="description" content="구매할 퇴비 두 가지의 인산량과 구입비를 비교하고 시설재배지 토양검정표를 읽어보세요.">
+ <title>퇴비 비교실</title>
+ <link rel="icon" href="./assets/compost-mark.svg" type="image/svg+xml">
+ <link rel="apple-touch-icon" href="./assets/compost-touch.png">
+ <link rel="stylesheet" href="./assets/fonts/field-font.css">
+ <link rel="stylesheet" href="./style.css"><script defer src="./farm.js"></script><script defer src="./purchase-intents.js"></script><script defer src="./knowledge-intents.js"></script><script defer src="./dialog.js"></script><script defer src="./lib/sha256.umd.min.js"></script><script defer src="./lib/archive.js"></script><script defer src="./lib/model-store.js"></script><script defer src="./llm/inventory.js"></script><script defer src="./llm/adapter.js"></script><script defer src="./phone.js"></script><script defer src="./chat.js"></script>
+<meta name="compost-phone-standalone" content="1">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true"><defs>
+ <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.7 12 3l9 7.7v9a1.3 1.3 0 0 1-1.3 1.3H15v-6.4H9V21H4.3A1.3 1.3 0 0 1 3 19.7Z"/></symbol>
+ <symbol id="i-compare" viewBox="0 0 24 24"><path d="M4 4h6v3l1.4 3.6v8.1A1.3 1.3 0 0 1 10 20H4a1.3 1.3 0 0 1-1.4-1.3v-8.1L4 7V4Zm10 3h6v3l1.4 3.5v5.2A1.3 1.3 0 0 1 20 20h-6"/><path d="M4.2 7h5.6M14.6 10h5.1M5.8 13.4l2.9-1.3"/></symbol>
+ <symbol id="i-soil" viewBox="0 0 24 24"><path d="M7 3.5h8.5L20 8v11.5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 5 19.5V5a1.5 1.5 0 0 1 2-1.5Z"/><path d="M14.8 4v4.4h4.4M8.5 16h7M8.5 12.5h4.7"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.4c3-1 6.5-.8 9 1.2 2.5-2 6-2.2 9-1.2v13.2c-3-1-6.5-.8-9 1.2-2.5-2-6-2.2-9-1.2ZM12 6.6v13.2"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 10.5 7L8 19Z" fill="currentColor" stroke-width="1.5"/></symbol>
+ <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 3.8h14a2.4 2.4 0 0 1 2.4 2.4v9a2.4 2.4 0 0 1-2.4 2.4h-8L5.2 21v-3.4H5a2.4 2.4 0 0 1-2.4-2.4v-9A2.4 2.4 0 0 1 5 3.8Z"/><path d="M7 9h10M7 12.6h6"/></symbol>
+ <symbol id="i-print" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 16H4V9h16v7h-3M7 14h10v7H7Z"/></symbol>
+ <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 14c0-6 5-9 15-10 1 11-3 16-9 16m-6 1c2-5 5-8 10-11"/></symbol>
+ <symbol id="art-bags" viewBox="0 0 64 64"><g stroke="#38724d" stroke-width="2.1" stroke-linejoin="round"><path d="m31 21 20 1-1 8 5 8-1 15-24-1-1-18 4-5z" fill="#f7e7a4"/><path d="m12 10 24-1-1 8 6 8 1 27-34 2 1-28 5-9z" fill="#fafbf0"/><path d="m14 17 21-1M9 47l32-2M33 28l17 1" fill="none"/><path d="M17 37c7 1 13-4 13-12-8 0-14 4-13 12Z" fill="#86bd73"/><path d="m17 39 8-9" /></g></symbol>
+ <symbol id="art-report" viewBox="0 0 64 64"><g stroke="#91603e" stroke-width="2.1" stroke-linejoin="round"><path d="m13 12 32-3 7 42-33 4z" fill="#e2ab76"/><path d="m18 10 30 2-2 42-33-2 2-39z" fill="#fff9e9"/><path d="m24 23 14 1m-15 6 10 1" stroke-linecap="round"/><path d="m23 45 1-7m6 7 1-10m6 10 1-14" fill="none" stroke="#c8814d" stroke-width="3" stroke-linecap="round"/><path d="M42 19c2-6 5-9 11-10 0 7-3 11-11 10Z" fill="#97b683" stroke="#657b54"/></g></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<a href="#workspace" class="skip-link" id="skip">본문으로 바로가기</a>
+<header class="top"><div class="wrap mast">
+ <a class="brand" href="#home" data-link="home"><img src="./assets/compost-mark.svg" alt="" width="40" height="40">퇴비 비교실</a>
+ <nav aria-label="주 메뉴" class="main-nav">
+  <a href="#home" data-link="home" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>홈</span></a>
+  <a href="#compare" data-link="compare"><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg><span>퇴비 비교</span></a>
+  <a href="#soil" data-link="soil"><svg class="icon" aria-hidden="true"><use href="#i-soil"/></svg><span>토양검정</span></a>
+  <a href="#evidence" data-link="evidence"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>자료실</span></a>
+ </nav>
+ <button type="button" class="chat-header noprint" data-open-chat="header" aria-haspopup="dialog" aria-controls="compostChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>퇴비 도우미</button>
+</div></header>
+<main class="wrap" id="workspace" tabindex="-1">
+ <section class="panel home" id="home" aria-labelledby="homeHead">
+  <div class="hero">
+   <div class="hero-copy">
+    <p class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg>시설재배지 퇴비 구매 도우미</p>
+    <h1 id="homeHead" tabindex="-1">우리 하우스엔<br>어떤 퇴비가 좋을까요?</h1>
+    <p class="hero-lead">포대 수와 성분을 넣고, 밭에 들어갈<br class="narrow-break"> 인산량과 비용을 비교해 보세요.</p>
+    <button type="button" class="demo-launch" data-demo><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>예시로 먼저 체험하기</button>
+    <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+   </div>
+   <div class="hero-art"><img src="./assets/isak-farming.png" alt="새싹이가 이랑에 알갱이를 뿌리고 이삭이가 갈퀴로 흙을 고르는 모습" width="830" height="587"></div>
+  </div>
+  <div class="home-tasks">
+   <a class="task task-compare" href="#compare" data-link="compare">
+    <svg class="task-art" aria-hidden="true"><use href="#art-bags"/></svg>
+    <div><h2>퇴비 비교하기</h2><p>두 제품의 인산량·포대 수·구입비</p></div>
+    <svg class="icon task-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+   </a>
+   <a class="task task-soil" href="#soil" data-link="soil">
+    <svg class="task-art" aria-hidden="true"><use href="#art-report"/></svg>
+    <div><h2>검정표 읽기</h2><p>내 흙의 유기물과 유효인산 확인</p></div>
+    <svg class="icon task-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+   </a>
+  </div>
+  <a class="read-story" href="#evidence" data-link="evidence"><span class="story-icon"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg></span><span><small>농업환경 실태조사</small><strong>유기물이 부족한데, 인산은 많을 수 있나요?</strong></span><svg class="icon task-arrow" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+ </section>
+  <section id="soil" class="panel" aria-labelledby="soilHead" hidden>
+   <div class="section-title"><div><h1 tabindex="-1" id="soilHead">내 토양검정표</h1><p class="page-desc">우리 하우스의 검정값을 조사 지점과 비교해 보세요.</p></div><button type="button" class="quiet print-act" aria-label="현재 화면 인쇄"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg><span>인쇄</span></button></div>
+   <div class="layout soil-layout">
+    <div class="card">
+     <h3>우리 하우스 검정값</h3><p class="sub">토양검정표에 적힌 유기물과 유효인산을 그대로 입력하세요.</p>
+     <div class="grid2">
+      <label class="field" for="som">토양 유기물 <span class="unit">g/kg</span><input inputmode="decimal" type="number" min="0" step="any" id="som" placeholder="예: 20"></label>
+      <label class="field" for="sp">토양 유효인산 <span class="unit">mg/kg</span><input inputmode="decimal" type="number" min="0" step="any" id="sp" placeholder="예: 750"></label>
+     </div>
+     <label class="field region">비교할 조사 지역<select id="region"><option value="">전국 조사 지점</option></select></label>
+     <div class="row noprint"><button type="button" class="secondary compact" id="soilExample">예시 검정표 불러오기</button><button type="button" class="quiet" id="soilClear">입력 지우기</button></div>
+     <div class="soft soil-reply" id="soilReply" aria-live="polite"></div>
+     <details><summary>검정표가 아직 없어요</summary><p>다음 작기 퇴비를 넣기 전, 같은 하우스 안 여러 지점에서 흙을 채취해 농업기술센터에 토양검정을 의뢰하세요. 검정표 없이도 후보 제품의 인산 반입량은 비교할 수 있습니다.</p><a href="https://soil.rda.go.kr/sibi/sibiExamPick_pop.do" target="_blank" rel="noopener">흙토람 토양검정 신청 안내</a></details>
+    </div>
+    <div class="card dataset"><p class="eyebrow">2024년 농업환경 실태조사</p><h3 id="soilTitle">전국 시설재배지 표토 1,366곳</h3><p class="sub">유기물과 유효인산 상태가 만나는 칸에 해당 조사 지점 수를 표시합니다.</p>
+     <table class="matrix"><caption class="sr">유기물 상태별 유효인산 수준에 해당하는 조사 지점 수</caption><thead><tr><th scope="col">유기물 / 인산</th><th scope="col">부족</th><th scope="col">적정</th><th scope="col">초과</th></tr></thead><tbody id="matrix"></tbody></table>
+     <div class="guide"><strong>시설재배지 일반 적정 범위</strong><dl><div><dt>유기물</dt><dd>25~35 g/kg</dd></div><div><dt>유효인산</dt><dd>300~550 mg/kg</dd></div></dl></div>
+     <p class="fine">작물과 필지에 맞는 실제 시비량은 비료사용처방서를 확인하세요.</p>
+     <a class="inline-link" href="https://soil.rda.go.kr/sibi/sibiPrescript.do" target="_blank" rel="noopener">흙토람 비료사용처방 보기</a>
+    </div>
+   </div>
+  </section>
+
+  <section id="compare" class="panel" aria-labelledby="compareHead" hidden>
+   <div class="section-title"><div><h1 tabindex="-1" id="compareHead">두 퇴비 비교하기</h1><p class="page-desc">내 구매안을 입력하거나 예시를 골라 계산해 보세요.</p></div><button type="button" class="quiet print-act" aria-label="현재 화면 인쇄"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg><span>인쇄</span></button></div>
+   <div class="presets noprint" aria-label="구매안 선택">
+    <button type="button" class="pill" data-preset="own">내 구매안 입력</button>
+    <button type="button" class="pill" data-preset="survey">조사값으로 50포 체험</button>
+    <button type="button" class="pill" data-preset="flip">선택이 바뀌는 사례</button>
+   </div>
+   <div class="layout compare-layout">
+    <div class="inputs">
+     <div class="card"><h3>구매 조건</h3><p class="sub" id="caseNote"></p><p class="soft carried" id="soilCarry" hidden></p>
+      <div class="mode" aria-label="비교 기준"><button type="button" data-mode="bags">포대 수로 비교</button><button type="button" data-mode="om">같은 유기물로 비교</button></div>
+      <p id="modeHelp" class="fine"></p>
+      <div class="grid2">
+       <label class="field">내 필지 면적 <span class="unit">m²</span><input inputmode="decimal" type="number" id="area" min="0" step="any" placeholder="예: 1000"></label>
+       <label class="field" id="targetBox" hidden>유기물 공급 목표 <span class="unit">kg/필지</span><input inputmode="decimal" type="number" id="target" min="0" step="any" placeholder="예: 300"></label>
+      </div>
+      <details><summary>성분표에 적힌 값 확인하기</summary><p>인산은 총 P₂O₅, 유기물은 실제 분석값을 사용합니다. 둘 다 수분을 포함한 제품 무게(현물) 기준 %입니다. 건물 기준이면 성분 %에 (1 − 수분율/100)을 곱하세요.</p><p>현물 기준 원소 P만 표시되면 P(%) × 2.291을 P₂O₅(%)로 입력합니다. 인산값이 없으면 ‘인산 함량 모름’을 선택하세요. 유기물이 ‘○% 이상’으로만 표기되면 포대 수로 비교하세요.</p></details>
+     </div>
+     <div class="products" id="products"></div>
+     <button type="button" class="primary result-jump noprint" id="seeResult">계산 결과 보기</button>
+    </div>
+    <div class="outputs" id="resultsArea" tabindex="-1" role="region" aria-labelledby="headline">
+     <div class="out"><p class="on-dark eyebrow">두 구매안의 비교 결과</p><h3 class="result-label">필지에 들이는 총인산 <span>P₂O₅</span></h3><p id="headline" class="result-num" aria-live="polite"></p>
+      <div class="bars" id="barChart" aria-hidden="true"><div class="barrow"><b>A</b><div class="track"><div class="fill" id="fillA"></div></div><strong id="barA"></strong></div><div class="barrow"><b>B</b><div class="track"><div class="fill" id="fillB"></div></div><strong id="barB"></strong></div></div><p class="explain" id="explain"></p><button id="switchDemo" type="button" class="demo-switch noprint" hidden>같은 유기물로 다시 보기</button>
+      <button type="button" class="chat-result noprint" data-open-chat="result" aria-haspopup="dialog" aria-controls="compostChat"><svg class="icon" aria-hidden="true"><use href="#i-chat"/></svg>결과 물어보기</button>
+     </div>
+     <div class="card results"><h3>구매안 상세</h3><p class="alert" hidden id="error"></p><table class="breakdown"><caption class="sr">퇴비 A와 B의 살포량과 비용 비교</caption><thead><tr><th scope="col">비교 항목</th><th scope="col">퇴비 A</th><th scope="col">퇴비 B</th></tr></thead><tbody id="resultRows"></tbody></table><details><summary>조사 함량으로 다시 계산한 값</summary><p id="ref"></p></details><div class="printonly"><p id="printInfo"></p></div></div>
+    </div>
+   </div>
+  </section>
+  <section id="evidence" class="panel" aria-labelledby="evidenceHead" hidden>
+   <div class="section-title"><div><h1 tabindex="-1" id="evidenceHead">자료와 계산법</h1><p class="page-desc">조사 결과와 앱이 계산에 사용하는 기준을 살펴보세요.</p></div><button type="button" class="quiet print-act" aria-label="현재 화면 인쇄"><svg class="icon" aria-hidden="true"><use href="#i-print"/></svg><span>인쇄</span></button></div>
+   <div class="layout"><div class="card evidence"><h3>조사에서 확인한 값</h3>
+    <div class="stat"><strong>249 <small>/ 393곳</small></strong><p>표토 유기물 25 g/kg 미만인 지점 중 63.4%는 유효인산이 550 mg/kg를 넘었습니다. 조사 지점의 수치이며 친환경 인증 농가에 한정된 비율은 아닙니다.</p></div>
+    <div class="stat"><strong>0.5 · 1.0 · 1.7<small>%</small></strong><p>비료사용 실태조사 511곳에서 확인한 퇴비 인산 함량의 제1사분위수, 중앙값, 제3사분위수입니다. ‘함량 모름’에는 이 세 값을 사용합니다.</p></div>
+    <details><summary>다른 지역의 대표값으로 대신하면?</summary><p>각 도를 한 번씩 제외한 뒤 다른 도의 함량 중앙값을 구했습니다. 제외한 도의 각 지점에 같은 퇴비 사용량을 적용하면 조사 기록 함량을 사용했을 때와의 절대차 중앙값은 7.0 kg P₂O₅/10a였습니다.</p></details>
+   </div><div class="card evidence"><h3>계산과 해석</h3><dl class="formula"><div><dt>인산 투입량 (kg)</dt><dd>살포 무게(kg) × 인산 함량(%) ÷ 100</dd></div><div><dt>같은 유기물량을 위한 퇴비 무게 (kg)</dt><dd>목표 유기물량(kg) ÷ [현물 유기물 함량(%) ÷ 100]</dd></div><div><dt>10a당 투입량</dt><dd>필지 전체 투입량 × 1,000 ÷ 필지 면적(m²)</dd></div></dl>
+    <p class="fine">포대 수는 올림해 구입하고, 유기물 목표 비교에서는 계획한 무게만 살포한다고 가정합니다. 구입비는 포대 가격 기준입니다.</p>
+    <p class="fine">총인산 반입량과 토양 유효인산 농도는 다른 지표입니다. 앱은 토양검정 수치를 목표 유기물량으로 자동 환산하지 않습니다.</p>
+    <details><summary>원자료와 처리 기준</summary><p>국립농업과학원 2024년 농업환경 실태조사. 토양화학성 1,369행에서 주소·좌표 중복 지점은 항목별 중앙값으로 통합했습니다. 비료사용 실태 959행에서는 반복 주소·좌표를 제외하고, 퇴비 사용량이 양수이며 인산 함량이 기재된 지점을 집계했습니다. 두 조사는 별도로 분석했습니다.</p><div class="source-links"><a href="https://www.data.go.kr/data/15163798/fileData.do" target="_blank" rel="noopener">공공조사 원자료</a><a href="https://soil.rda.go.kr/soilact/composition.do" target="_blank" rel="noopener">흙토람 일반 기준</a></div></details>
+   </div></div>
+  </section>
+</main>
+<footer><div class="wrap foot">
+ <div><strong class="footer-brand"><img src="./assets/compost-mark.svg" alt="" width="23" height="23">퇴비 비교실</strong><p>농촌진흥청 국립농업과학원 공공데이터를 활용한 퇴비 구매 비교 도구</p><p>입력한 검정값과 구매 조건은 이 기기에서 계산합니다.</p></div>
+ <nav aria-label="출처와 배포" class="foot-actions">
+  <a href="./assets/quick-guide.pdf">사용방법 PDF</a>
+  <button type="button" id="openCredits" aria-haspopup="dialog" aria-controls="credits">출처</button>
+  <a class="standalone-download" href="../get/">프로그램 다운로드</a>
+  <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+ </nav>
+</div></footer>
+<dialog id="compostChat" class="chat-sheet noprint" aria-labelledby="chatTitle">
+ <div class="chat-head">
+  <span class="chat-mark" aria-hidden="true"><svg class="icon"><use href="#i-chat"/></svg></span>
+  <div class="chat-heading"><h2 id="chatTitle" tabindex="-1">퇴비 도우미</h2><p id="chatMode">빠른 도움말</p></div>
+  <form method="dialog"><button class="credits-close" type="submit">닫기</button></form>
+ </div>
+ <div class="chat-body">
+  <section class="phone-model" id="phoneModel" aria-labelledby="phoneModelTitle" hidden>
+   <h3 id="phoneModelTitle" tabindex="-1">휴대폰에 질문 모델 저장</h3>
+   <p class="phone-copy" id="phoneCopy">처음 한 번 약 347 MB를 이 브라우저에 저장합니다. Wi-Fi 연결을 권합니다.</p>
+   <div id="phoneActions">
+    <button id="phoneDownload" type="button" class="phone-download" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span id="phoneDownloadText">이 휴대폰에 모델 받기</span></button>
+    <button id="phoneStop" type="button" class="phone-secondary" hidden>받기 중단</button>
+   </div>
+   <progress id="phoneProgress" max="100" value="0" aria-label="모델 준비 진행률" hidden></progress>
+   <p id="phoneModelStatus" role="status" class="phone-status"></p>
+   <p id="phoneOfflineStatus" class="phone-status"></p>
+   <div class="phone-links">
+    <button type="button" class="phone-basic" id="phoneBasic">기본 질문 바로 쓰기 <span aria-hidden="true">→</span></button>
+    
+   </div>
+   <details id="phonePick" class="phone-options">
+    <summary>이미 받은 ZIP으로 모델 넣기</summary>
+    <p>다운로드 폴더에서 실행본 ZIP을 그대로 선택하세요. EXE나 GGUF 파일도 사용할 수 있습니다.</p>
+    <label for="phoneFile">실행본 파일 선택</label>
+    <input id="phoneFile" type="file" accept=".zip,.exe,.gguf,application/zip,application/octet-stream,application/vnd.microsoft.portable-executable">
+    <div id="phoneFolderLabel" hidden><label for="phoneFolder">이전 버전 모델 폴더</label><input id="phoneFolder" type="file" webkitdirectory multiple></div>
+   </details>
+   <details id="phoneHelp" class="phone-options">
+    <summary>다른 브라우저에서 열기</summary>
+    <p>이 화면에서 받기가 멈추거나 파일 선택이 열리지 않으면 아래 주소를 복사해 iPhone의 Safari 또는 Android의 Chrome 주소창에 붙여 넣으세요.</p>
+    <a class="phone-secondary" id="phoneExternalLink" target="_blank" rel="noopener" hidden>휴대폰용 화면 새 창에서 열기</a>
+    <label for="phoneShareUrl">휴대폰용 주소</label>
+    <div class="phone-address"><input id="phoneShareUrl" type="url" readonly spellcheck="false"><button type="button" class="phone-secondary" id="phoneCopyUrl">주소 복사</button></div>
+    <p id="phoneCopyStatus" role="status" class="phone-status"></p>
+    <p>‘ZIP 파일 받기’는 실행본을 다운로드 폴더에 저장할 때 쓰세요.</p>
+   </details>
+   <details id="phoneManage" class="phone-options" hidden><summary>저장한 모델 관리</summary>
+    <p>모델을 지운 뒤에도 기본 질문과 계산기를 쓸 수 있습니다.</p>
+    <button type="button" id="phoneRemove" class="chat-clear">이 브라우저에서 모델 지우기</button>
+    <span id="phoneConfirm" hidden>저장한 모델을 지울까요?
+     <button type="button" id="phoneRemoveYes" class="chat-clear">지우기</button>
+     <button type="button" id="phoneRemoveNo" class="chat-clear">유지하기</button>
+    </span>
+   </details>
+  </section>
+  <p class="chat-intro" id="chatIntro">궁금한 질문을 누르면 현재 입력값과 조사 자료로 설명해 드립니다.</p>
+  <div id="chatLog" class="chat-log" role="log" aria-label="주고받은 질문과 답변" aria-live="polite" aria-relevant="additions"></div>
+  <div class="chat-quick" role="group" aria-label="빠른 질문">
+   <button type="button" data-chat-topic="sampling">토양검정은 어떻게 받나요?</button>
+   <button type="button" data-chat-topic="comparison">어느 퇴비가 인산이 적나요?</button>
+   <button type="button" data-chat-topic="cost">구입비는 얼마인가요?</button>
+   <button type="button" data-chat-topic="organic">같은 유기물로 비교하면요?</button>
+   <button type="button" data-chat-topic="unknown">인산 함량을 모르면요?</button>
+   <button type="button" data-chat-topic="soil">내 검정표는 어떻게 읽나요?</button>
+  </div>
+  <button type="button" class="chat-clear" id="chatClear" hidden>대화 지우기</button>
+  <details class="chat-setup" id="chatSetup"><summary>내장 모델로 더 묻기</summary>
+   <p>기본 질문은 바로 쓸 수 있습니다. Windows에서는 ZIP을 풀고 <strong>퇴비비교실.exe</strong>를 여세요. 휴대폰에서 내장 모델을 쓰려면 모바일 화면에서 ‘이 휴대폰에 모델 받기’를 누르거나 같은 Wi-Fi의 PC에서 ‘휴대폰 연결’을 여세요.</p>
+   <a class="standalone-download" href="../get/">프로그램 다운로드</a>
+   <button type="button" class="mobile-entry" data-phone-model data-open-chat="model" aria-controls="compostChat" aria-haspopup="dialog">휴대폰 모델 받기</button>
+  </details>
+ </div>
+ <div class="chat-dock">
+  <form id="chatForm" class="chat-form" hidden>
+   <label for="chatQuestion">내 말로 질문하기</label>
+   <div class="chat-compose"><input type="text" id="chatQuestion" maxlength="260" required autocomplete="off" enterkeyhint="send" placeholder="예: 흙은 어디서 어떻게 뜨나요?"><button type="submit" class="primary" id="chatSend">묻기</button></div>
+  </form>
+  <p id="chatStatus" class="chat-status" role="status"></p>
+  <button type="button" class="chat-clear" id="chatCancel" hidden>질문 처리 멈추기</button>
+ </div>
+</dialog>
+<dialog id="credits" class="credits" aria-labelledby="creditsTitle" aria-describedby="creditsHint">
+ <div class="credits-head"><h2 id="creditsTitle">출처와 이용 조건</h2><form method="dialog"><button type="submit" class="credits-close" autofocus>닫기</button></form></div>
+ <div class="credits-body">
+  <p class="credits-hint" id="creditsHint">아래 내용은 오프라인에서도 읽을 수 있습니다. 외부 원문을 열려면 인터넷 연결이 필요합니다.</p>
+  <section><h3>조사 자료</h3><p>농촌진흥청 국립농업과학원, 2024년 농업환경 실태조사. 앱은 시설재배지 표토 1,366곳과 별도 비료사용 조사 511곳의 집계값을 사용합니다. 공공누리 제2유형에 따라 출처를 밝히고 비상업 목적으로 이용합니다.</p>
+   <div class="source-links"><a href="https://www.data.go.kr/data/15163798/fileData.do" target="_blank" rel="noopener">공공데이터포털 원자료</a><a href="https://www.kogl.or.kr/info/licenseType2.do" target="_blank" rel="noopener">공공누리 제2유형</a></div></section>
+  <section><h3>토양검정 기준</h3><p>농촌진흥청 흙토람의 시설재배지 일반 적정 범위는 유기물 25~35 g/kg, 유효인산 300~550 mg/kg입니다.</p>
+   <div class="source-links"><a href="https://soil.rda.go.kr/sibi/sibiExamPick_pop.do" target="_blank" rel="noopener">흙 채취와 검정 신청</a><a href="https://soil.rda.go.kr/soilmap/characteristic_pop_a.do" target="_blank" rel="noopener">흙토람 토성지도 설명</a><a href="https://soil.rda.go.kr/soilact/composition.do" target="_blank" rel="noopener">흙토람 적정 기준</a><a href="https://soil.rda.go.kr/sibi/sibiPrescript.do" target="_blank" rel="noopener">작물별 비료사용처방</a></div></section>
+  <section><h3>이삭이 · 새싹이</h3><p>농촌진흥청 2세대 캐릭터의 공식 응용동작 ‘07 농사’입니다. 공공누리 제4유형에 따라 출처를 밝히고, 비상업 목적으로 원형을 유지해 사용했습니다.</p>
+   <div class="source-links"><a href="https://www.rda.go.kr/board/board.do?mode=html&amp;prgId=ogi_catrintrQueryVer2" target="_blank" rel="noopener">농촌진흥청 캐릭터 소개</a><a href="https://www.rda.go.kr/fileDownLoadDwC.do?fileNo=526" target="_blank" rel="noopener">공식 디자인 파일</a><a href="https://www.kogl.or.kr/info/licenseType4.do" target="_blank" rel="noopener">공공누리 제4유형</a></div></section>
+  <section><h3>화면 글꼴</h3><p>Field Sans는 길형진의 Pretendard GOV v1.3.9에서 이 앱에 필요한 글자를 추려 만든 서체입니다. SIL Open Font License 1.1을 따릅니다.</p>
+   <div class="source-links"><a href="https://github.com/orioncactus/pretendard/tree/v1.3.9" target="_blank" rel="noopener">원본 글꼴</a><a href="./assets/fonts/FONT-NOTICE.txt" target="_blank" rel="noopener">글꼴 제작·가공 정보</a><a href="./assets/fonts/OFL.txt" target="_blank" rel="noopener">글꼴 이용 조건 전문</a></div></section>
+ </div>
+</dialog>
+</body></html>
