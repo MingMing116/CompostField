@@ -1,0 +1,55 @@
+name: Publish offline Windows download
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/offline-windows-download.yml'
+      - 'release/offline_windows.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-download-v3-8-2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'MingMing116/CompostField' && github.ref_name == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore and verify the original program
+        run: |
+          cat release/parts/rebuild.0{0,1,2} > "$RUNNER_TEMP/distribution.pyz"
+          cd "$RUNNER_TEMP"
+          sha256sum --check - <<< '1c077b3ee6176784402000567343a50f6d4e1344d0b9cc3b2160d2f1137f7bed  distribution.pyz'
+          /usr/bin/python3 distribution.pyz --out "$RUNNER_TEMP/restored"
+      - name: Build the offline download
+        run: |
+          /usr/bin/python3 release/offline_windows.py "$RUNNER_TEMP/restored/compost-standalone-v3.8.2.zip" "$RUNNER_TEMP/windows-download"
+      - name: Publish the verified download branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: windows-download-v3.8.2
+        run: |
+          cd "$RUNNER_TEMP/windows-download"
+          git init -q -b "$BRANCH"
+          git config core.autocrlf false
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --all
+          tree=$(git write-tree)
+          gh auth setup-git
+          repo="https://github.com/$GITHUB_REPOSITORY.git"
+          ref="refs/heads/$BRANCH"
+          remote=$(git ls-remote --heads "$repo" "$ref")
+          if [[ -n "$remote" ]]; then
+            sha=$(cut -f1 <<< "$remote")
+            old_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq '.tree.sha')
+            [[ "$old_tree" == "$tree" ]] || { echo 'Existing download branch has different content'; exit 1; }
+          else
+            git commit -qm 'Publish fully offline Windows download v3.8.2'
+            git push "$repo" "HEAD:$ref"
+          fi
