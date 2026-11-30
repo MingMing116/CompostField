@@ -1,0 +1,16 @@
+node_modules/
+dist/
+public-site/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.local
+.DS_Store
+wrangler.jsonc
+__pycache__/
+release-build/
+*.gguf
+*.safetensors

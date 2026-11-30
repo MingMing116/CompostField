@@ -1,0 +1,79 @@
+name: Deploy farmer interface to GitHub Pages
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.release.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Select a published release for this app version
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          asset="compost-standalone-v$version.zip"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | {tag:.tag_name,assets:[.assets[] | select(.state=="uploaded") | {name,url:.browser_download_url}]}' \
+            > "$RUNNER_TEMP/releases.ndjson"
+          url=$(jq -rs --arg tag "v$version" --arg asset "$asset" \
+            '[.[] | select(.tag==$tag) | .assets[] | select(.name==$asset) | .url] | first // ""' "$RUNNER_TEMP/releases.ndjson")
+          prior=$(jq -rs 'any(.[] | .assets[]; .name | test("^compost-standalone-v[0-9.]+[.]zip$"))' "$RUNNER_TEMP/releases.ndjson")
+          deploy=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$prior" = true ]; then
+            deploy=false
+          elif [ "$GITHUB_EVENT_NAME" = release ] && [ -z "$url" ]; then
+            deploy=false
+          elif [ "$prior" = true ] && [ -z "$url" ]; then
+            echo "::error::This ref has no matching full release. Choose the published release tag or publish this version first."
+            exit 1
+          fi
+          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Build the lightweight website
+        env:
+          COMPOST_STANDALONE_URL: ${{ steps.release.outputs.url }}
+        run: npm run pages
+      - name: Reuse the verified upstream GGUF across release deployments
+        if: steps.release.outputs.deploy == 'true' && steps.release.outputs.url != ''
+        uses: actions/cache@v4
+        with:
+          path: release-build/pages-model-cache
+          key: pages-gguf-${{ hashFiles('standalone/assets.json', 'standalone/part-hashes.json') }}
+      - name: Stage verified mobile model files for this release
+        if: steps.release.outputs.deploy == 'true' && steps.release.outputs.url != ''
+        run: python3 scripts/stage_phone_model.py
+      - uses: actions/configure-pages@v5
+        if: steps.release.outputs.deploy == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.release.outputs.deploy == 'true'
+        with:
+          path: public-site
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy

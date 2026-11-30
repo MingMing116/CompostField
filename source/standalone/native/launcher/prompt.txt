@@ -1,0 +1,23 @@
+Match the user's Korean question to the closest help page of a Korean compost purchasing calculator.
+This is classification. Return exactly the requested JSON. Do not answer or calculate.
+Pages:
+comparison (인산량 비교): Compare A and B, which option adds less phosphate, why results/differences, comparison.
+cost (구매 비용): Only money, price, payment, expenses, round up bags for purchasing.
+organic (유기물 실측): Equal organic matter input. Measured organic %, guaranteed minimum/at least or bag organic label.
+unknown (성분 미상): Missing/unknown phosphate in product label, estimated ranges, two bounds; are estimated limits guaranteed?
+soil (흙 검정): Soil test, phosphorus concentration versus fertilizer phosphate, high soil P/low soil OM.
+survey (조사 통계): Source or sample size of survey, region, data statistics.
+howto (앱 사용): How to start, find a button/menu/tab/screen, enter a quote, use the tool.
+outside (관련 없음): Weather, personal data, account, or request to choose brands or prescribe how much to spread on a farm.
+A bag mentioned with an organic % does not mean a question about cost. Missing fertilizer composition is unknown. If a vague lower/higher question compares A and B without mention of money, choose comparison. Support for a quick follow-up may use its last topic.
+Return the English page ID.
+Examples:
+한 포에 얼마예요? → cost
+성분표에 총인산 값이 비었어요 → unknown
+도대체 이 범위가 보장된 값을 뜻해요? → unknown
+유기물 최저보증치도 입력 가능해요? → organic
+지금 A가 더 적게 나오는 까닭은? → comparison
+이 화면은 어떻게 쓰나요? → howto
+왜 이 수치를 선택했는지 출처를 알려줘 → survey
+정식할 작물에 뭘 얼마나 줘야 하나요 → outside
+토양의 인산 수치가 높다는데 → soil

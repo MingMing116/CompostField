@@ -1,0 +1,13 @@
+{
+  "name": "compost-field-compare",
+  "version": "3.8.2",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "pages": "node scripts/build.mjs --pages",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

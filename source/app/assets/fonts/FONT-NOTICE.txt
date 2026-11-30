@@ -1,0 +1,16 @@
+Field Sans · 퇴비 비교실 한글 UI 서체
+
+Pretendard GOV Variable v1.3.9를 기반으로 이 앱에 사용하는 글자, 자주 쓰는
+한글 음절, 기본 라틴 문자와 숫자, 단위 기호를 담은 가변 WOFF2입니다.
+원본의 영문 글자체, 한글 글자체, 굵기 변화는 유지했습니다. 파일 용량을
+줄이기 위해 글리프와 레이아웃 기능을 선별하고 힌팅을 제거했습니다.
+저작권과 라이선스 정보는 보존하고 수정본의 내부 서체 이름을 Field Sans로
+변경했습니다. 사용자 입력 중 수록하지 않은 글자는 기기의 대체 글꼴로 표시됩니다.
+
+원본 서체 프로젝트  https://github.com/orioncactus/pretendard/tree/v1.3.9
+원본 서체 다운로드  https://raw.githubusercontent.com/orioncactus/pretendard/v1.3.9/packages/pretendard-gov/dist/web/variable/woff2/PretendardGOVVariable.woff2
+제작자  Kil Hyung-jin (길형진)
+원본 고지  Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard GOV.
+원본 서체 내부 고지  Copyright © 2023 Kil Hyung-jin.
+이용 조건  SIL Open Font License 1.1 (전문은 같은 폴더의 OFL.txt).
+이 수정본은 원본 제작자의 공식 제품을 표시하거나 보증하는 명칭이 아닙니다.

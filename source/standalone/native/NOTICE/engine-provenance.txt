@@ -1,0 +1,25 @@
+Windows x64 offline inference runtime
+------------------------------------
+runtime/llama-server.exe
+  Source: https://github.com/ggml-org/llama.cpp/releases/tag/b7966
+  Source archive: https://codeload.github.com/ggml-org/llama.cpp/tar.gz/refs/tags/b7966
+  Source archive SHA-256: 3e16cd72f4779bd477b5c2acc9262007a187df6870722b00503d0c9e2bc5d4c5
+  Toolchain: LLVM-MinGW v20261117, x64 Linux host, Windows Universal CRT target
+  Toolchain release: https://github.com/mstorsjo/llvm-mingw/releases/tag/20261117
+  Toolchain archive SHA-256: e7a15a49a2ea95e9f3d8a9d0cfabe5052a4b10fb4777cc54de5a8c27b64bb701
+  Build: CMake 4.4.5, GNU Make, GCC-compatible Clang driver, libc++ linked statically.
+  Binary size: 9145856 bytes
+  Distributed binary SHA-256: b20f1bddffcc1867b834c5723ac529f798c8a249f7112017b55e0983968a4300
+  Platform: Windows 10/11 x64, x86 CPU with AVX2, FMA, BMI2 and F16C.
+  Modifications and rebuild instructions are in rebuild-runtime.sh.
+  The original upstream web UI is replaced by a brief static HTML title.
+  PE import table: Windows ADVAPI32.dll, KERNEL32.dll, WS2_32.dll and inbox Universal CRT API sets.
+  License texts: enclosed licenses/ directory. Model licensing is separate.
+
+runtime/llama-server-baseline.exe
+  Built from the same tag, compiler and build source with optional ISA
+  flags turned off (all SSE4.2, AVX, AVX2, FMA, BMI2 and F16C disabled).
+  Target: Windows 10/11 x64, baseline x86-64/SSE2 CPUs.
+  Static PE import table matches the accelerated build.
+  Binary size: 8984064 bytes.
+  Distributed SHA-256: e6788634930cb8a19400f6d629a5da1073bdd1d31a5f79021dfd8a398a11d19b

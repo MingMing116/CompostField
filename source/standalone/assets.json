@@ -1,0 +1,25 @@
+{
+  "model": {
+    "name": "Qwen3-0.6B Q3_K_M",
+    "filename": "Qwen3-0.6B-Q3_K_M.gguf",
+    "bytes": 347127488,
+    "sha256": "30bb9f9222cf58c076277879881a24e7127a10be32076d76d8c70f8defc01f5d",
+    "url": "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q3_K_M.gguf"
+  },
+  "runtime": {
+    "name": "@wllama/wllama 2.4.0",
+    "filename": "wllama-2.4.0.tgz",
+    "bytes": 3953638,
+    "sha256": "0b4f91b2105e4ee36eb53e0647328a98575f7c87ccdc1317bebb4c13e6db7544",
+    "url": "https://registry.npmjs.org/@wllama/wllama/-/wllama-2.4.0.tgz"
+  },
+  "mobileRuntime": {
+    "name": "@wllama/wllama 2.3.7",
+    "filename": "wllama-2.3.7.tgz",
+    "bytes": 3378743,
+    "sha256": "297109c76215c7457c230527fe8f930aa578897156c06df2da6cf7e393ee0233",
+    "url": "https://registry.npmjs.org/@wllama/wllama/-/wllama-2.3.7.tgz",
+    "jsSha256": "29e4320f49c2d7a5b55233146d80f32a0b92443d8594fa88f06efa72f18238fa",
+    "wasmSha256": "529c780d43cb57cb9ac7ef4c42e16463afb0b2dec4ecaae9a6df8179c435fd71"
+  }
+}

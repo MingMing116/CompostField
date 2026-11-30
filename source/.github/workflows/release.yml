@@ -1,0 +1,73 @@
+name: Build standalone release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  pages: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check tag against app version
+        if: github.event_name == 'push'
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm test
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build Windows CPU engines from pinned sources
+        run: bash standalone/native/rebuild-runtime.sh "$RUNNER_TEMP/native"
+      - name: Find the deployed phone page if Pages is configured
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if page=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.html_url') && [ -n "$page" ]; then
+            echo "COMPOST_MOBILE_URL=${page%/}/mobile/" >> "$GITHUB_ENV"
+          fi
+      - name: Package both modes with one copy of the model
+        run: |
+          python3 standalone/build.py --windows-engine "$RUNNER_TEMP/native/runtime/llama-server.exe" \
+            --windows-baseline "$RUNNER_TEMP/native/runtime/llama-server-baseline.exe" --rebuilt-engines
+      - name: Check ZIP integrity
+        working-directory: release-build
+        run: |
+          sha256sum -c compost-standalone-v3.8.2.zip.sha256
+          python3 ../standalone/check_release.py compost-standalone-v3.8.2.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone
+          path: release-build/compost-standalone-v3.8.2.zip*
+          compression-level: 0
+  publish:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone
+          path: release-build
+      - name: Publish files for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release-build/compost-standalone-v3.8.2.zip release-build/compost-standalone-v3.8.2.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "퇴비 비교실 $GITHUB_REF_NAME" \
+            --notes "모델 내장 실행본입니다. Windows에서는 ZIP을 풀고 퇴비비교실.exe 하나만 여세요. 휴대폰에서는 배포 사이트의 모바일 화면에 같은 ZIP 또는 EXE를 지정하세요."
+      - name: Refresh the download link on Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"

@@ -1,0 +1,5 @@
+휴대폰 브라우저 추론 엔진은 @wllama/wllama 2.3.7과 이 버전의 llama.cpp를 사용합니다.
+https://github.com/ngxson/wllama/tree/5e17fb070911688c10403b433499d64b03060400
+https://github.com/ggml-org/llama.cpp/tree/4abef75f2cf2eee75eb5083b30a94cf981587394
+두 프로젝트의 MIT 라이선스 원문은 wllama-LICENSE.txt와 llama-LICENSE.txt에 있습니다.
+독립 실행을 위해 JavaScript 모듈 시작과 WebAssembly 전달 경로를 조정했습니다. 모델 가중치는 사용자가 고른 로컬 파일에서 읽습니다.

@@ -1,0 +1,5 @@
+{
+  "name": "compost-field-compare",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2025-10-01"
+}
