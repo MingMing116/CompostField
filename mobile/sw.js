@@ -4,7 +4,7 @@
 // activation cleanup. Both generations remain available while old tabs are open.
 const legacyPrefix = 'compost-phone-' + self.registration.scope + '-';
 const prefix = 'compost-phone-shell:' + self.registration.scope + ':';
-const name = prefix + '3.8.2-phone-aefe60f66954b01b';
+const name = prefix + '3.8.2-phone-973be23fc7018e1b';
 const shell = new URL('index.html', self.registration.scope).href;
 const retireList = new URL('.shell-predecessors', self.registration.scope).href;
 const urls = ["assets/compost-mark.svg","assets/compost-touch.png","assets/fonts/FONT-NOTICE.txt","assets/fonts/OFL.txt","assets/fonts/field-font.css","assets/fonts/field-sans.woff2","assets/isak-farming.png","assets/quick-guide.pdf","chat.js","dialog.js","farm.js","index.html","knowledge-intents.js","lib/archive.js","lib/hash-wasm-LICENSE.txt","lib/model-store.js","lib/sha256.umd.min.js","llm/ENGINE-NOTICE.txt","llm/adapter.js","llm/engine.js","llm/inventory.js","llm/llama-LICENSE.txt","llm/model-LICENSE.txt","llm/prototypes.js","llm/wasm.js","llm/wllama-LICENSE.txt","phone.js","purchase-intents.js","style.css"].map(file => new URL(file, self.registration.scope).href);

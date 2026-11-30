@@ -253,7 +253,7 @@
     if (location.hash === '#chat') {
       if (!get('compostChat').open) document.querySelector('[data-open-chat="header"]')?.click();
       requestAnimationFrame(() => get('chatIntro').scrollIntoView({block:'start'}));
-    } else if (!location.hash || location.hash === '#home' || location.hash === '#model') {
+    } else if (location.hash === '#model') {
       if (!get('compostChat').open) (entry || document.querySelector('[data-open-chat="header"]'))?.click();
       requestAnimationFrame(scrollToSettings);
     }
