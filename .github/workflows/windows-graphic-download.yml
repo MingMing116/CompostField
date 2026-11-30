@@ -1,0 +1,64 @@
+name: Publish Windows graphical download
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-graphic-download.yml'
+      - 'release/windows-gui/**'
+      - 'release/gui/**'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-gui-v3-8-2
+  cancel-in-progress: false
+jobs:
+  build-test-publish:
+    if: github.repository == 'MingMing116/CompostField' && github.ref_name == 'main'
+    runs-on: windows-2022
+    timeout-minutes: 22
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - name: Check out package sources
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check out verified offline program data
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e0f14205b5850512c6746c8263364a4a499b8a1b
+          path: original-package
+          persist-credentials: false
+      - name: Build the Windows graphical application
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:RUNNER_TEMP 'CompostField GUI'
+          New-Item -Path $package -ItemType Directory | Out-Null
+          $dataTree = git -C original-package rev-parse HEAD:data
+          if ($dataTree -ne 'd1de02b70300494277a9000b393d86908b24d34e') { throw 'Data tree mismatch' }
+          Move-Item -LiteralPath original-package/data -Destination $package
+          $guide = [IO.File]::ReadAllText((Resolve-Path 'release/gui/사용법.txt')).Replace("`r`n", "`n").Replace("`n", "`r`n")
+          [IO.File]::WriteAllText((Join-Path $package '사용법.txt'), $guide, [Text.UTF8Encoding]::new($true))
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $compiler = & $vswhere -latest -products '*' -find 'MSBuild\Current\Bin\Roslyn\csc.exe' | Select-Object -First 1
+          if (-not $compiler) { throw 'Could not find the Visual Studio C# compiler' }
+          $framework = "${env:ProgramFiles(x86)}\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8"
+          $references = @('mscorlib','System','System.Core','System.Drawing','System.Windows.Forms') | ForEach-Object { "/reference:$framework\$_.dll" }
+          $exe = Join-Path $package '퇴비비교실.exe'
+          & $compiler /nologo /noconfig /nostdlib+ /target:winexe /platform:x64 /deterministic+ /optimize+ /codepage:65001 "/pathmap:$env:GITHUB_WORKSPACE=/_/src" /win32icon:release/windows-gui/CompostField.ico "/out:$exe" @references release/windows-gui/Launcher.cs
+          if ($LASTEXITCODE -ne 0) { throw "C# compiler failed ($LASTEXITCODE)" }
+          "PACKAGE_DIR=$package" >> $env:GITHUB_ENV
+      - name: Exercise the graphical launcher and original application on Windows
+        shell: pwsh
+        run: |
+          python release/gui/smoke_windows.py "$env:PACKAGE_DIR"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows smoke test failed' }
+      - name: Publish the tested graphical download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          python release/gui/publish_windows.py "$env:PACKAGE_DIR"
+          if ($LASTEXITCODE -ne 0) { throw 'Package publication failed' }
