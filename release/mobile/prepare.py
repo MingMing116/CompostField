@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 from zipfile import ZipFile
 
+from harden_web import apply as harden_web
+
 RELEASE_SHA = "3440c5c0e22b7fcdf7f603d82ce2ad7422b310f97f9fcaf0d49825e2d2b2c932"
 WINDOWS = "https://codeload.github.com/MingMing116/CompostField/zip/refs/heads/windows-gui-v3.8.2"
 ROOT_PAGE = """<!doctype html>
@@ -58,16 +60,15 @@ def build(archive, output):
     mobile = output / "mobile"
     page = mobile / "index.html"
     html = replace_once(page.read_text(encoding="utf-8"), "공공데이터를 활용한 경진대회 연구 시제품", "공공데이터를 활용한 퇴비 구매 비교 도구")
+    old_label = ">휴대폰 모델 받기</button>"
+    if html.count(old_label) != 3:
+        raise ValueError("Unexpected number of phone model entry points")
+    html = html.replace(old_label, ">질문 모델 받기 · 선택(347 MB)</button>")
     page.write_text(html, encoding="utf-8")
-    phone = mobile / "phone.js"
-    phone_js = replace_once(phone.read_text(encoding="utf-8"),
-                            "!location.hash || location.hash === '#home' || location.hash === '#model'",
-                            "location.hash === '#model'")
-    phone.write_text(phone_js, encoding="utf-8")
-    sw = mobile / "sw.js"
-    worker = replace_once(sw.read_text(encoding="utf-8"), "3.8.2-9877012124034727",
-                          "3.8.2-phone-" + hashlib.sha256((html + phone_js).encode()).hexdigest()[:16])
-    sw.write_text(worker, encoding="utf-8")
+    app_source = Path(__file__).resolve().parents[2] / "source/app"
+    for asset in ("phone.js", "lib/model-store.js", "lib/archive.js"):
+        shutil.copyfile(app_source / asset, mobile / asset)
+    harden_web(mobile)
 
     inventory = json.loads((mobile / "llm/inventory.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
     parts = sorted((mobile / "model-parts").glob("*.bin"))

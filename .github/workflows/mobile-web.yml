@@ -4,7 +4,10 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/mobile-web.yml'
-      - 'release/mobile/prepare.py'
+      - 'release/mobile/**'
+      - 'source/app/phone.js'
+      - 'source/app/lib/model-store.js'
+      - 'source/app/lib/archive.js'
   workflow_dispatch:
 permissions:
   contents: write
@@ -53,3 +56,32 @@ jobs:
             git commit -qm 'Publish the v3.8.2 phone calculator and optional local model'
             git push "$repo" "HEAD:$ref"
           fi
+      - name: Link the verified hosted calculator in the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+
+          tag = 'v3.8.2'
+          repo = os.environ['GITHUB_REPOSITORY']
+          info = json.loads(subprocess.check_output(['gh', 'release', 'view', tag, '--repo', repo, '--json', 'body,isDraft']))
+          body = info['body']
+          if info['isDraft'] or '<!-- CompostField:verified-release:v3.8.2 -->' not in body:
+              raise SystemExit('Unexpected release notes')
+          mobile = '- **휴대폰**에서 [퇴비비교실 바로 실행](https://mingming116.github.io/CompostField/mobile/)을 누르세요. 기본 계산은 바로 이용할 수 있고, 질문 모델(약 347 MB)은 선택해서 받습니다.'
+          old = '- 모바일 웹을 HTTPS 서버에 배포하는 운영자는 `compost-mobile-web-v3.8.2.zip`을 받으세요.'
+          archived = '- 첨부한 `compost-mobile-web-v3.8.2.zip`은 최초 배포본입니다. 현재 모바일 웹은 [모바일 빌드 소스](https://github.com/MingMing116/CompostField/tree/main/release/mobile)에서 재현할 수 있습니다.'
+          updated = body.replace(old, archived, 1)
+          if mobile not in updated:
+              first = updated.find('\n- ')
+              insert = first + 1 if first >= 0 else 0
+              updated = updated[:insert] + mobile + '\n' + updated[insert:]
+          if updated != body:
+              notes = Path(os.environ['RUNNER_TEMP']) / 'mobile-release-notes.md'
+              notes.write_text(updated, encoding='utf-8')
+              subprocess.run(['gh', 'release', 'edit', tag, '--repo', repo, '--notes-file', str(notes)], check=True)
+          PY
