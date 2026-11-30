@@ -59,9 +59,14 @@ def build(archive, output):
     page = mobile / "index.html"
     html = replace_once(page.read_text(encoding="utf-8"), "공공데이터를 활용한 경진대회 연구 시제품", "공공데이터를 활용한 퇴비 구매 비교 도구")
     page.write_text(html, encoding="utf-8")
+    phone = mobile / "phone.js"
+    phone_js = replace_once(phone.read_text(encoding="utf-8"),
+                            "!location.hash || location.hash === '#home' || location.hash === '#model'",
+                            "location.hash === '#model'")
+    phone.write_text(phone_js, encoding="utf-8")
     sw = mobile / "sw.js"
     worker = replace_once(sw.read_text(encoding="utf-8"), "3.8.2-9877012124034727",
-                          "3.8.2-phone-" + hashlib.sha256(html.encode()).hexdigest()[:16])
+                          "3.8.2-phone-" + hashlib.sha256((html + phone_js).encode()).hexdigest()[:16])
     sw.write_text(worker, encoding="utf-8")
 
     inventory = json.loads((mobile / "llm/inventory.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";"))
