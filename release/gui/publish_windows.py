@@ -4,12 +4,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 REPO = "MingMing116/CompostField"
 ORIGINAL = "e0f14205b5850512c6746c8263364a4a499b8a1b"
+FIRST_GUI = "f3bafff38e5c0507c7bb65324b202245471471ec"
 DATA_TREE = "d1de02b70300494277a9000b393d86908b24d34e"
 BRANCH = "windows-gui-v3.8.2"
 DOWNLOAD = f"https://codeload.github.com/{REPO}/zip/refs/heads/{BRANCH}"
@@ -54,14 +56,29 @@ def publish_package(folder):
     tree = api("git/trees", {"tree": entries})["sha"]
     ref = "heads/" + BRANCH
     branch = api("git/ref/" + ref, allow_missing=True)
+    source = os.environ["GITHUB_SHA"]
+    if not re.fullmatch(r"[0-9a-f]{40}", source):
+        raise RuntimeError("Unexpected build revision")
+    message = f"Publish the tested Windows GUI from {source}"
     if branch is None:
         commit = api("git/commits", {
-            "message": "Publish v3.8.2 offline Windows application with graphical startup",
-            "parents": [ORIGINAL], "tree": tree,
+            "message": message, "parents": [ORIGINAL], "tree": tree,
         })
         api("git/refs", {"ref": "refs/" + ref, "sha": commit["sha"]})
-        branch = api("git/ref/" + ref)
-    actual = api("git/commits/" + branch["object"]["sha"])
+    else:
+        head = branch["object"]["sha"]
+        previous = api("git/commits/" + head)
+        if previous["tree"]["sha"] != tree:
+            # Preserve unrelated branch edits and prevent an older CI run from
+            # overwriting a newer build if two pushes finish out of order.
+            if head != FIRST_GUI:
+                match = re.fullmatch(r"Publish the tested Windows GUI from ([0-9a-f]{40})", previous["message"])
+                if not match or api(f"compare/{match[1]}...{source}")["status"] not in ("ahead", "identical"):
+                    raise RuntimeError("The download branch changed independently of this build")
+            commit = api("git/commits", {"message": message, "parents": [head], "tree": tree})
+            api("git/refs/" + ref, {"sha": commit["sha"], "force": False}, method="PATCH")
+    published = api("git/ref/" + ref)["object"]["sha"]
+    actual = api("git/commits/" + published)
     if actual["tree"]["sha"] != tree:
         raise RuntimeError(f"Existing branch {BRANCH} has different contents; no branch was replaced")
     print("Verified download tree:", tree, flush=True)

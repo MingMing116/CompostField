@@ -225,11 +225,22 @@ def run(package):
     check_gui_subsystem(exe)
     cached = package / "data" / "runtime-v3.8.2.exe"
     assert not cached.exists(), "The CI stage must begin from a fresh download"
+    session_id = wintypes.DWORD()
+    session_for_pid = api(kernel, "ProcessIdToSessionId", wintypes.BOOL, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
+    assert session_for_pid(os.getpid(), ctypes.byref(session_id))
+    interrupted = cached.parent / f".preparing-session-{session_id.value}.tmp"
+    interrupted.write_bytes(b"incomplete preparation")
     run_ready(exe, True)
+    assert not interrupted.exists(), "The interrupted restoration file was left on disk"
     assert file_sha(cached) == ENGINE_SHA
     modified = cached.stat().st_mtime_ns
     run_ready(exe, False)
     assert cached.stat().st_mtime_ns == modified, "Warm launch rewrote the verified runtime"
+    # Repair a damaged cache from the shipped offline parts, using no network.
+    with cached.open("r+b") as damaged:
+        damaged.write(b"X")
+    run_ready(exe, False)
+    assert file_sha(cached) == ENGINE_SHA, "The damaged runtime was not restored"
     with tempfile.TemporaryDirectory() as testdir:
         copy = Path(testdir) / exe.name
         shutil.copy2(exe, copy)

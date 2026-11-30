@@ -168,10 +168,10 @@ internal sealed class LauncherWindow : Form
         {
             var token = cancel.Token;
             string data = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
-            string exe = Distribution.Prepare(data, Report, token);
-            Report("내장 자료를 준비하고 있습니다. 처음 실행할 때는 조금 더 걸립니다.", -1);
-            using (var host = new EngineHost(exe))
+            using (var executable = Distribution.Prepare(data, Report, token))
+            using (var host = new EngineHost(executable.Name))
             {
+                Report("내장 자료를 준비하고 있습니다. 처음 실행할 때는 조금 더 걸립니다.", -1);
                 Uri url = host.WaitUntilReady(token);
                 token.ThrowIfCancellationRequested();
                 Post(delegate {
@@ -210,68 +210,111 @@ internal static class Distribution
     private const string Expected = "E024E222812EAF04398B2545234472C6678DDAEAFF7429D9C07C448497BA0148";
     private const int PartCount = 11;
 
-    private static string Transfer(string data, string cache, Stream target, Action<string, int> report,
-                                   CancellationToken token)
+    private static void CopyAndHash(Stream source, Stream target, HashAlgorithm sha, byte[] buffer,
+                                    ref long total, ref int last, Action<string, int> report,
+                                    CancellationToken token)
     {
-        bool restoring = target != null;
-        string message = restoring ? "프로그램 파일을 준비하고 있습니다." : "프로그램 파일을 확인하고 있습니다.";
-        long total = 0;
-        int last = -1;
-        byte[] buffer = new byte[1024 * 1024];
-        using (var sha = SHA256.Create())
+        string message = target == null ? "프로그램 파일을 확인하고 있습니다." : "프로그램 파일을 준비하고 있습니다.";
+        int n;
+        while ((n = source.Read(buffer, 0, buffer.Length)) > 0)
         {
-            for (int i = 0; i < (restoring ? PartCount : 1); i++)
-            {
-                string path = restoring ? Path.Combine(data, "part." + i.ToString("D3", CultureInfo.InvariantCulture)) : cache;
-                if (!File.Exists(path)) throw new IOException("자료 파일이 없습니다. 내려받은 ZIP을 모두 추출한 뒤 실행해 주세요.");
-                using (var source = File.OpenRead(path))
-                {
-                    int n;
-                    while ((n = source.Read(buffer, 0, buffer.Length)) > 0)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        total += n;
-                        if (total > Size) throw new IOException("자료 크기가 다릅니다. ZIP을 다시 받아 모두 추출해 주세요.");
-                        if (restoring) target.Write(buffer, 0, n);
-                        sha.TransformBlock(buffer, 0, n, buffer, 0);
-                        int percent = (int)(100 * total / Size);
-                        if (last != percent)
-                        {
-                            report(message + "  " + percent + "%", percent);
-                            last = percent;
-                        }
-                    }
-                }
-            }
-            sha.TransformFinalBlock(new byte[0], 0, 0);
-            return total == Size ? BitConverter.ToString(sha.Hash).Replace("-", "") : "";
+            token.ThrowIfCancellationRequested();
+            total += n;
+            if (total > Size) throw new IOException("자료 크기가 다릅니다. ZIP을 다시 받아 모두 추출해 주세요.");
+            if (target != null) target.Write(buffer, 0, n);
+            sha.TransformBlock(buffer, 0, n, buffer, 0);
+            int percent = (int)(100 * total / Size);
+            if (last == percent) continue;
+            report(message + "  " + percent + "%", percent);
+            last = percent;
         }
     }
 
-    internal static string Prepare(string data, Action<string, int> report, CancellationToken token)
+    private static bool Complete(HashAlgorithm sha, long total)
+    {
+        sha.TransformFinalBlock(new byte[0], 0, 0);
+        return total == Size && BitConverter.ToString(sha.Hash).Replace("-", "") == Expected;
+    }
+
+    private static FileStream VerifiedRuntime(string path, Action<string, int> report, CancellationToken token)
+    {
+        FileStream input;
+        try { input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
+        catch (FileNotFoundException) { return null; }
+        bool valid = false;
+        try
+        {
+            if (input.Length != Size) return null;
+            long total = 0;
+            int last = -1;
+            using (var sha = SHA256.Create())
+            {
+                CopyAndHash(input, null, sha, new byte[1024 * 1024], ref total, ref last, report, token);
+                valid = Complete(sha, total);
+            }
+            // Keep this exact file open, denying writes and replacement up to and through launch.
+            return valid ? input : null;
+        }
+        finally { if (!valid) input.Dispose(); }
+    }
+
+    internal static FileStream Prepare(string data, Action<string, int> report, CancellationToken token)
     {
         if (!Directory.Exists(data)) throw new IOException("자료 폴더가 없습니다. 내려받은 ZIP을 모두 추출한 뒤 실행해 주세요.");
         string cache = Path.Combine(data, "runtime-v3.8.2.exe");
-        bool hasCache = File.Exists(cache);
-        if (hasCache && new FileInfo(cache).Length == Size && Transfer(data, cache, null, report, token) == Expected)
-            return cache;
-        string temp = Path.Combine(data, ".preparing-" + Guid.NewGuid().ToString("N") + ".tmp");
+        var cached = VerifiedRuntime(cache, report, token);
+        if (cached != null) return cached;
+
+        // The per-session mutex covers this deterministic staging name. A stopped preparation
+        // leaves at most one partial file per session, reclaimed on the next repair attempt.
+        string temp;
+        using (var process = Process.GetCurrentProcess())
+            temp = Path.Combine(data, ".preparing-session-" + process.SessionId.ToString(CultureInfo.InvariantCulture) + ".tmp");
+        bool ownsTemp = false;
         try
         {
+            File.Delete(temp);
             using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                if (Transfer(data, cache, target, report, token) != Expected)
+            using (var sha = SHA256.Create())
+            {
+                ownsTemp = true;
+                long total = 0;
+                int last = -1;
+                byte[] buffer = new byte[1024 * 1024];
+                for (int i = 0; i < PartCount; i++)
+                {
+                    string part = Path.Combine(data, "part." + i.ToString("D3", CultureInfo.InvariantCulture));
+                    if (!File.Exists(part)) throw new IOException("자료 파일이 없습니다. ZIP을 모두 추출한 뒤 실행해 주세요.");
+                    using (var source = File.OpenRead(part))
+                        CopyAndHash(source, target, sha, buffer, ref total, ref last, report, token);
+                }
+                if (!Complete(sha, total))
                     throw new IOException("자료 확인에 실패했습니다. ZIP을 다시 받아 새 폴더에 모두 추출해 주세요.");
+            }
             token.ThrowIfCancellationRequested();
-            if (hasCache) File.Replace(temp, cache, null);
-            else File.Move(temp, cache);
-            return cache;
+            // Another Windows session may have published a valid identical runtime in parallel.
+            try
+            {
+                if (File.Exists(cache)) File.Replace(temp, cache, null);
+                else File.Move(temp, cache);
+            }
+            catch (IOException)
+            {
+                cached = VerifiedRuntime(cache, report, token);
+                if (cached != null) return cached;
+                throw;
+            }
+            cached = VerifiedRuntime(cache, report, token);
+            if (cached == null) throw new IOException("실행 파일을 확인할 수 없습니다. ZIP을 다시 받아 모두 추출해 주세요.");
+            return cached;
         }
         catch (UnauthorizedAccessException)
         {
             throw new IOException("이 폴더에 실행 파일을 쓸 수 없습니다. 다운로드 또는 문서 폴더에 ZIP을 모두 추출해 주세요.");
         }
-        finally { if (File.Exists(temp)) File.Delete(temp); }
+        finally { if (ownsTemp && File.Exists(temp)) File.Delete(temp); }
     }
+
 }
 
 internal sealed class EngineHost : IDisposable
