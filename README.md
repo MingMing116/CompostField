@@ -17,4 +17,4 @@
 
 자료 출처는 [농촌진흥청 국립농업과학원 농업환경 실태조사](https://www.data.go.kr/data/15163798/fileData.do)입니다. 앱은 2024년 시설재배지 표토 1,366개 지점과 별도 비료사용 조사 511개 지점의 집계를 사용합니다.
 
-[경진대회 배포 버전 v3.8.2](https://github.com/MingMing116/CompostField/releases/tag/v3.8.2) · [최신 배포판](https://github.com/MingMing116/CompostField/releases/latest)
+[최신 배포판](https://github.com/MingMing116/CompostField/releases/latest)
