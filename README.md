@@ -6,8 +6,6 @@
 | --- | --- |
 | Windows 10·11 64비트 PC | **[프로그램 바로 받기 · ZIP 361 MB](https://github.com/MingMing116/CompostField/releases/download/v3.8.2/compost-standalone-v3.8.2.zip)**. 압축을 풀고 `퇴비비교실.exe`를 실행하세요. 최초 실행 시 시스템 드라이브에 약 1 GB의 여유 공간이 필요합니다. |
 | PC와 같은 Wi-Fi에 있는 휴대폰 | PC에서 프로그램을 실행한 뒤 **휴대폰 연결 → 휴대폰 초대장 만들기**를 누르고, 화면에 나온 QR을 휴대폰으로 스캔하세요. |
-| 모바일 웹 배포 담당자 | [HTTPS 서버용 모바일 웹 ZIP · 343 MB](https://github.com/MingMing116/CompostField/releases/download/v3.8.2/compost-mobile-web-v3.8.2.zip)을 풀어 정적 웹서버에 배포하고 `/mobile/`을 여세요. |
-| 소스와 이용조건 | [개발용 소스와 고지문 · ZIP 824 KB](source/compost-github-v3.8.2.zip) · [배포판 소스 ZIP](https://github.com/MingMing116/CompostField/releases/download/v3.8.2/compost-github-v3.8.2.zip) |
 
 ## 1분 체험
 
