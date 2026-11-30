@@ -4,8 +4,10 @@
 
 | 이용 환경 | 파일과 시작 방법 |
 | --- | --- |
-| Windows 10·11 64비트 PC | **[프로그램 바로 받기 · ZIP 361 MB](https://github.com/MingMing116/CompostField/releases/download/v3.8.2/compost-standalone-v3.8.2.zip)**. 압축을 풀고 `퇴비비교실.exe`를 실행하세요. 최초 실행 시 시스템 드라이브에 약 1 GB의 여유 공간이 필요합니다. |
+| Windows 10·11 64비트 PC | **[기본 다운로드 · ZIP 361 MB](https://github.com/MingMing116/CompostField/releases/download/v3.8.2/compost-standalone-v3.8.2.zip)** — 압축을 풀고 `퇴비비교실.exe`를 실행하세요.<br>**[연결 시간 초과 시 대체 다운로드 · ZIP 357 MB](https://codeload.github.com/MingMing116/CompostField/zip/refs/heads/windows-download-v3.8.2)** — ZIP을 **모두 추출**하고 폴더 안의 `퇴비비교실_시작.cmd`를 더블클릭하세요. 같은 실행 파일이 준비되며 이후에는 `퇴비비교실.exe`로 바로 열 수 있습니다. |
 | PC와 같은 Wi-Fi에 있는 휴대폰 | PC에서 프로그램을 실행한 뒤 **휴대폰 연결 → 휴대폰 초대장 만들기**를 누르고, 화면에 나온 QR을 휴대폰으로 스캔하세요. |
+
+Windows 최초 실행 시 시스템 드라이브에 약 1 GB의 여유 공간이 필요합니다. 대체 ZIP은 압축을 푼 폴더에 실행 파일을 복원할 공간 약 362 MB도 필요합니다.
 
 ## 1분 체험
 
